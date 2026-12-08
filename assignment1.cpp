@@ -37,24 +37,24 @@ public:
         return Vector3D(x_ / len, y_ / len, z_ / len);
     }
 
-    double dotProduct(const Vector3D& rhs) const {
-        return x_ * rhs.x_ + y_ * rhs.y_ + z_ * rhs.z_;
+    double dotProduct(const Vector3D& vector2) const {
+        return x_ * vector2.x_ + y_ * vector2.y_ + z_ * vector2.z_;
     }
 
-    Vector3D crossProduct(const Vector3D& rhs) const {
+    Vector3D crossProduct(const Vector3D& vector2) const {
         return Vector3D(
-            y_ * rhs.z_ - z_ * rhs.y_,
-            z_ * rhs.x_ - x_ * rhs.z_,
-            x_ * rhs.y_ - y_ * rhs.x_
+            y_ * vector2.z_ - z_ * vector2.y_,
+            z_ * vector2.x_ - x_ * vector2.z_,
+            x_ * vector2.y_ - y_ * vector2.x_
         );
     }
 
-    Vector3D operator+(const Vector3D& rhs) const {
-        return Vector3D(x_ + rhs.x_, y_ + rhs.y_, z_ + rhs.z_);
+    Vector3D operator+(const Vector3D& vector2) const {
+        return Vector3D(x_ + vector2.x_, y_ + vector2.y_, z_ + vector2.z_);
     }
 
-    Vector3D operator-(const Vector3D& rhs) const {
-        return Vector3D(x_ - rhs.x_, y_ - rhs.y_, z_ - rhs.z_);
+    Vector3D operator-(const Vector3D& vector2) const {
+        return Vector3D(x_ - vector2.x_, y_ - vector2.y_, z_ - vector2.z_);
     }
 
     Vector3D operator*(double scalar) const {
@@ -124,12 +124,16 @@ public:
         }
     }
 
-    void fillRandom(std::mt19937& rng) {
-        std::uniform_int_distribution<int> channelDist(0, 255);
-        for (Pixel& p : data_) {
-            p.r = static_cast<uint8_t>(channelDist(rng));
-            p.g = static_cast<uint8_t>(channelDist(rng));
-            p.b = static_cast<uint8_t>(channelDist(rng));
+    void fillGradient(const Pixel& startColor, const Pixel& endColor) {
+        double maxDist = static_cast<double>(width_ + height_ - 2);
+        for (int y = 0; y < height_; ++y) {
+            for (int x = 0; x < width_; ++x) {
+                double t = (maxDist > 0.0) ? (x + y) / maxDist : 0.0;
+                uint8_t r = static_cast<uint8_t>(startColor.r * (1.0 - t) + endColor.r * t);
+                uint8_t g = static_cast<uint8_t>(startColor.g * (1.0 - t) + endColor.g * t);
+                uint8_t b = static_cast<uint8_t>(startColor.b * (1.0 - t) + endColor.b * t);
+                setPixel(x, y, Pixel(r, g, b));
+            }
         }
     }
 
@@ -156,25 +160,44 @@ public:
     }
 };
 
+Pixel randomColor(std::mt19937& rng) {
+    std::uniform_int_distribution<int> dist(0, 255);
+    return Pixel(
+        static_cast<uint8_t>(dist(rng)),
+        static_cast<uint8_t>(dist(rng)),
+        static_cast<uint8_t>(dist(rng))
+    );
+}
+
 int main() {
     try {
         std::random_device rd;
         std::mt19937 rng(rd());
 
-        const int imageCount = 3;
-        const int width = 64;
-        const int height = 64;
+        const int width = 256;
+        const int height = 256;
 
-        for (int i = 1; i <= imageCount; ++i) {
-            Image img(width, height);
-            img.fillRandom(rng);
+        // Image 1: Random diagonal gradient
+        Image img1(width, height);
+        img1.fillGradient(randomColor(rng), randomColor(rng));
+        img1.savePPM("image_1.ppm");
+        std::cout << "Generated image_1.ppm - ";
+        img1.displayInfo();
 
-            std::string filename = "random_image_" + std::to_string(i) + ".ppm";
-            img.savePPM(filename);
+        // Image 2: Red diagonal gradient (dark crimson to bright red-orange)
+        Image img2(width, height);
+        img2.fillGradient(Pixel(120, 0, 20), Pixel(255, 90, 70));
+        img2.savePPM("image_2.ppm");
+        std::cout << "Generated image_2.ppm - ";
+        img2.displayInfo();
 
-            std::cout << "Generated " << filename << " -> ";
-            img.displayInfo();
-        }
+        // Image 3: Blue diagonal gradient (deep navy to sky blue)
+        Image img3(width, height);
+        img3.fillGradient(Pixel(10, 30, 120), Pixel(70, 200, 255));
+        img3.savePPM("image_3.ppm");
+        std::cout << "Generated image_3.ppm -";
+        img3.displayInfo();
+
     } catch (const std::exception& e) {
         std::cerr << "Error: " << e.what() << "\n";
         return 1;
